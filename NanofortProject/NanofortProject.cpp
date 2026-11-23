@@ -42,7 +42,7 @@ int main() {
 
   SetConsoleCP(CP_UTF8);
 
-  std::string path = "detail.xyzn";
+  std::string path = POINT_DATA_FILE;
 
   std::ifstream input(std::filesystem::u8path(path));
   if (!input) {
@@ -50,7 +50,7 @@ int main() {
     return 1;
   }
 
-  // обработка точек
+  // РѕР±СЂР°Р±РѕС‚РєР° С‚РѕС‡РµРє
   {
     Point point{};
     bool firstiter = true;
@@ -93,7 +93,7 @@ int main() {
   }
   std::cout << " Keys 1 or 2 or 3 in real time and change mode draw. Points: " << points.size() << '\n';
 
-  // создание окан и подготвока
+  // СЃРѕР·РґР°РЅРёРµ РѕРєР°РЅ Рё РїРѕРґРіРѕС‚РІРѕРєР°
   {
     if (!glfwInit()) {
       std::cout << "Cannot initialize GLFW\n";
@@ -117,13 +117,13 @@ int main() {
     gladLoadGL(glfwGetProcAddress);
   }
 
-  // компиляция
+  // РєРѕРјРїРёР»СЏС†РёСЏ
   {
     const auto vertex_source = ReadShader(
-        "C:/Users/Lenovo/source/repos/NanofortProject/NanofortProject/shaders/"
+        SHADER_DIR "/"
         "point.vert");
     auto fragment_source = ReadShader(
-        "C:/Users/Lenovo/source/repos/NanofortProject/NanofortProject/shaders/"
+        SHADER_DIR "/"
         "point.frag");
     const char* vertex_text = vertex_source.c_str();
     const char* fragment_text = fragment_source.c_str();
@@ -169,7 +169,7 @@ int main() {
     glUseProgram(program);
   }
 
-  // буффера
+  // Р±СѓС„С„РµСЂР°
   {
     glGenVertexArrays(1, &parray);
     glGenBuffers(1, &pbuf);
@@ -182,7 +182,7 @@ int main() {
                           reinterpret_cast<void*>(offsetof(Point, position)));
     glEnableVertexAttribArray(0);
 
-    // Нормаль.
+    // РќРѕСЂРјР°Р»СЊ.
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Point),
                           reinterpret_cast<void*>(offsetof(Point, normal)));
     glEnableVertexAttribArray(1);
@@ -197,7 +197,7 @@ int main() {
 
 
   while (!glfwWindowShouldClose(window)) {
-    // обработка конопок
+    // РѕР±СЂР°Р±РѕС‚РєР° РєРѕРЅРѕРїРѕРє
     {
       glfwPollEvents();
       double now = glfwGetTime();

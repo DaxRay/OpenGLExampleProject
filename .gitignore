@@ -30,3 +30,5 @@ CMakeFiles/
 .env.*
 *.pem
 *.key
+
+!data/detail.zip
