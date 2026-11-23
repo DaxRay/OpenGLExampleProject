@@ -1,0 +1,5 @@
+add_executable(NanofortProject NanofortProject.cpp)
+target_compile_definitions(NanofortProject PRIVATE NOMINMAX)
+if(MSVC)
+  target_compile_options(NanofortProject PRIVATE /W4 /utf-8)
+endif()
