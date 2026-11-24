@@ -36,7 +36,9 @@ int main() {
   unsigned int pbuf, parray;
   float previous_time;
   float angleY;
+  float angleX;
   int angleY_location;
+  int angleX_location;
 
   int mode_draw = 1;
 
@@ -88,7 +90,7 @@ int main() {
           point.position[i] *= 2.0 / sizeposition;
         }
       }
-      point.position[3] += 100.0f;
+      // point.position[2] -= 1.0f;
     }
   }
   std::cout << " Keys 1 or 2 or 3 in real time and change mode draw. Points: " << points.size() << '\n';
@@ -169,6 +171,15 @@ int main() {
     glUseProgram(program);
   }
 
+  float light_positions[5][3] = {
+      {0.0f, 2.0f, 0.0f},
+      {0.0f, 3.0f, -1.0f},
+      {0.0f, -1.0f, -1.0f},
+      {1.0f, 0.0f, -1.0f},
+      {-1.0f, 0.0f, -1.0f}};
+  int light_location = glGetUniformLocation(program, "light_positions[0]");
+  glUniform3fv(light_location, 5, &light_positions[0][0]);
+
   // буффера
   {
     glGenVertexArrays(1, &parray);
@@ -193,7 +204,9 @@ int main() {
 
   previous_time = glfwGetTime();
   angleY = 0;
+  angleX = 0;
   angleY_location = glGetUniformLocation(program, "angleY");
+  angleX_location = glGetUniformLocation(program, "angleX");
 
 
   while (!glfwWindowShouldClose(window)) {
@@ -211,6 +224,14 @@ int main() {
       if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
         angleY += delta;
         glUniform1f(angleY_location, angleY);
+      }
+      if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
+        angleX -= delta;
+        glUniform1f(angleX_location, angleX);
+      }
+      if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
+        angleX += delta;
+        glUniform1f(angleX_location, angleX);
       }
       if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) {
         mode_draw = 1;
@@ -234,7 +255,7 @@ int main() {
 
     glUseProgram(program);
     glBindVertexArray(parray);
-    glPointSize(5.0f);
+    glPointSize(20.0f);
     glDrawArrays(GL_POINTS, 0, points.size());
     // glDrawArrays(GL_POINTS, 0, 1000);
     glfwSwapBuffers(window);

@@ -5,23 +5,27 @@ out vec4 color;
 in vec3 point_position;
 in vec3 point_normal;
 
+uniform vec3 light_positions[5];
 
 void main() {
-  vec3 light_position = vec3(5.0, 0.0, -2.0);
-  vec3 direction = point_position - light_position;
   vec2 position = gl_PointCoord * 2.0 - 1.0;
-  if (dot(position, position) > 0.5) {
-  		discard;
+  if (dot(position, position) > 5) {
+    discard;
   }
-  float dist  = dot(direction, direction);
-  float h = clamp(4.0 / max(dist, 0.0001), 0.0, 1.0);
-  vec3 to_light = light_position - point_position;
-  vec3 light_direction = to_light / max(length(to_light), 0.0001);
-  vec3 n = point_normal / max(length(point_normal), 0.0001);
 
-  float d = max(dot(n, light_direction), 0.05);
-  // d = 1;
+  vec3 n = vec3(position / max(length(position), 0.0001), 1.0);
 
-  color = vec4(1.0 * h * d, 0.5 * h * d, 0.0 * h * d, 1.0);
+  float power = 0.0;
+  for (int i = 0; i < 5; ++i) {
+    vec3 to_light = light_positions[i] - point_position;
+    float dist = dot(to_light, to_light);
+    float h = clamp(4.0 / max(dist, 0.0001), 0.0, 1.0);
+    vec3 light_direction = to_light / max(length(to_light), 0.0001);
+    float d = max(dot(n, light_direction), 0.05);
+    // float power = i == 0 ? 1.0 : 0.5;
+    power += h * d;
+  }
 
+  power = clamp(power, 0.0, 1.0);
+  color = vec4(vec3(1.0, 0.5, 0.0) * power, 0.0);
 }
