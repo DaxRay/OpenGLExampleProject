@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -8,19 +9,7 @@
 #include <vector>
 #include <GLFW/glfw3.h>
 #include <glad/gl.h>
-#include <sstream>
-
-std::string ReadShader(const std::string& path) {
-  std::ifstream input(path);
-  if (!input) {
-    std::cout << "Cannot open shader: " << path << '\n';
-    return {};
-  }
-
-  std::ostringstream source;
-  source << input.rdbuf();
-  return source.str();
-}
+#include "ShaderPrograms.h"
 
 struct Point {
   float position[3];
@@ -28,7 +17,6 @@ struct Point {
 };
 
 int main() {
-  unsigned int program;
   GLFWwindow* window;
   float minposition[3];
   float maxposition[3];
@@ -37,10 +25,18 @@ int main() {
   float previous_time;
   float angleY;
   float angleX;
-  int angleY_location;
-  int angleX_location;
+  int angleY_location[3];
+  int angleX_location[3];
 
+  float camera_position[3] = {0.0f, 0.0f, -3.0f};
+  float view_size = 2.0f;
+  float near_plane = 0.1f;
+  float far_plane = 10.0f;
+  int aspect_location[4];
+  int view_size_location[4];
+  int radius_location[4];
   int mode_draw = 1;
+  float point_size = 5.0f;
 
   SetConsoleCP(CP_UTF8);
 
@@ -119,151 +115,155 @@ int main() {
     gladLoadGL(glfwGetProcAddress);
   }
 
-  // компиляция
+  int result = 0;
   {
-    const auto vertex_source = ReadShader(
-        SHADER_DIR "/"
-        "point.vert");
-    auto fragment_source = ReadShader(
-        SHADER_DIR "/"
-        "point.frag");
-    const char* vertex_text = vertex_source.c_str();
-    const char* fragment_text = fragment_source.c_str();
+    ShaderPrograms programs(window);
+    if (programs.Compile()) {
+      for (int i = 0; i < 3; ++i) {
+        angleY_location[i] = glGetUniformLocation(programs[i], "angleY");
+        angleX_location[i] = glGetUniformLocation(programs[i], "angleX");
+      }
 
-    unsigned int vertex_shader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex_shader, 1, &vertex_text, nullptr);
-    glCompileShader(vertex_shader);
 
-    unsigned int fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment_shader, 1, &fragment_text, nullptr);
-    glCompileShader(fragment_shader);
+      float light_positions[2][3] = {
+        // {0.0f, 2.0f, 0.0f},
+        // {0.0f, -1.0f, -1.0f},
+        // {1.0f, 0.0f, -1.0f},
+        // {-1.0f, 0.0f, -1.0f}
+        {0.0, 2.0, -2.0},
+        {0.0, -1.0, -2.0},
+          };
+      for (int i = 0; i < 4; ++i) {
+        glUseProgram(programs[i]);
+        int light_location = glGetUniformLocation(programs[i], "light_positions[0]");
+        glUniform3fv(light_location, 2, &light_positions[0][0]);
+        glUniform3fv(glGetUniformLocation(programs[i], "camera_position"),
+                     1, camera_position);
+        view_size_location[i] = glGetUniformLocation(programs[i], "view_size");
+        glUniform1f(view_size_location[i], view_size);
+        glUniform1f(glGetUniformLocation(programs[i], "near_plane"), near_plane);
+        glUniform1f(glGetUniformLocation(programs[i], "far_plane"), far_plane);
+        glUniform1f(glGetUniformLocation(programs[i], "depth_scale"),
+                    1.0f / (far_plane - near_plane));
+        aspect_location[i] = glGetUniformLocation(programs[i], "aspect");
+        radius_location[i] = glGetUniformLocation(programs[i], "point_radius");
+      }
 
-    int success;
-    char message[1024];
+      int point_count = static_cast<int>(points.size());
+      for (int i = 0; i < 2; ++i) {
+        Point point{};
+        for (int j = 0; j < 3; ++j) {
+          point.position[j] = light_positions[i][j];
+        }
+        points.push_back(point);
+      }
 
-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
-    if (!success) {
-      glGetShaderInfoLog(vertex_shader, sizeof(message), nullptr, message);
-      std::cout << message << '\n';
-      return 1;
+      // буффера
+      {
+        glGenVertexArrays(1, &parray);
+        glGenBuffers(1, &pbuf);
+        glBindVertexArray(parray);
+        glBindBuffer(GL_ARRAY_BUFFER, pbuf);
+
+        glBufferData(GL_ARRAY_BUFFER, points.size() * sizeof(Point), points.data(),
+                     GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Point),
+                              reinterpret_cast<void*>(offsetof(Point, position)));
+        glEnableVertexAttribArray(0);
+
+        // Нормаль.
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Point),
+                              reinterpret_cast<void*>(offsetof(Point, normal)));
+        glEnableVertexAttribArray(1);
+
+      }
+      glEnable(GL_DEPTH_TEST);
+
+
+      previous_time = glfwGetTime();
+      angleY = 0;
+      angleX = 0;
+
+
+      while (!glfwWindowShouldClose(window)) {
+        // обработка конопок
+        {
+          glfwPollEvents();
+          double now = glfwGetTime();
+          float delta = static_cast<float>(now - previous_time);
+          previous_time = now;
+
+          if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
+            angleY -= delta;
+          }
+          if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
+            angleY += delta;
+          }
+          if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
+            angleX -= delta;
+          }
+          if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
+            angleX += delta;
+          }
+          if (glfwGetKey(window, GLFW_KEY_EQUAL) == GLFW_PRESS ||
+              glfwGetKey(window, GLFW_KEY_KP_ADD) == GLFW_PRESS) {
+            view_size /= 1.0f + delta;
+          }
+          if (glfwGetKey(window, GLFW_KEY_MINUS) == GLFW_PRESS ||
+              glfwGetKey(window, GLFW_KEY_KP_SUBTRACT) == GLFW_PRESS) {
+            view_size *= 1.0f + delta;
+          }
+          view_size = std::clamp(view_size, 0.1f, 20.0f);
+          if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) {
+            mode_draw = 1;
+          }
+          if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) {
+            mode_draw = 2;
+          }
+          if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) {
+            mode_draw = 3;
+          }
+        }
+
+        //
+
+        int width, height;
+        glfwGetFramebufferSize(window, &width, &height);
+        if (width <= 0 || height <= 0) {
+          continue;
+        }
+        glViewport(0, 0, width, height);
+
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        glUseProgram(programs[mode_draw - 1]);
+        glUniform1f(view_size_location[mode_draw - 1], view_size);
+        glUniform1f(angleY_location[mode_draw - 1], angleY);
+        glUniform1f(angleX_location[mode_draw - 1], angleX);
+        glUniform1f(aspect_location[mode_draw - 1], static_cast<float>(width) / height);
+        if (mode_draw == 2 || mode_draw == 3) {
+          glUniform1f(radius_location[mode_draw - 1], point_size * view_size / height);
+        }
+        glBindVertexArray(parray);
+        glPointSize(point_size);
+        glDrawArrays(GL_POINTS, 0, point_count);
+        glUseProgram(programs[3]);
+        glUniform1f(view_size_location[3], view_size);
+        glUniform1f(aspect_location[3], static_cast<float>(width) / height);
+        glPointSize(12.0f);
+        glDisable(GL_DEPTH_TEST);
+        glDrawArrays(GL_POINTS, point_count, 2);
+        glEnable(GL_DEPTH_TEST);
+        // glDrawArrays(GL_POINTS, 0, 1000);
+        glfwSwapBuffers(window);
+        
+      }
+      glDeleteBuffers(1, &pbuf);
+      glDeleteVertexArrays(1, &parray);
+    } else {
+      result = 1;
     }
-    glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
-    if (!success) {
-      glGetShaderInfoLog(fragment_shader, sizeof(message), nullptr, message);
-      std::cout << message << '\n';
-      return 1;
-    }
-
-    program = glCreateProgram();
-    glAttachShader(program, vertex_shader);
-    glAttachShader(program, fragment_shader);
-    glLinkProgram(program);
-
-    glGetProgramiv(program, GL_LINK_STATUS, &success);
-    if (!success) {
-      glGetProgramInfoLog(program, sizeof(message), nullptr, message);
-      std::cout << message << '\n';
-      return 1;
-    }
-
-    glDeleteShader(vertex_shader);
-    glDeleteShader(fragment_shader);
-    glUseProgram(program);
   }
-
-  float light_positions[5][3] = {
-      {0.0f, 2.0f, 0.0f},
-      {0.0f, 3.0f, -1.0f},
-      {0.0f, -1.0f, -1.0f},
-      {1.0f, 0.0f, -1.0f},
-      {-1.0f, 0.0f, -1.0f}};
-  int light_location = glGetUniformLocation(program, "light_positions[0]");
-  glUniform3fv(light_location, 5, &light_positions[0][0]);
-
-  // буффера
-  {
-    glGenVertexArrays(1, &parray);
-    glGenBuffers(1, &pbuf);
-    glBindVertexArray(parray);
-    glBindBuffer(GL_ARRAY_BUFFER, pbuf);
-
-    glBufferData(GL_ARRAY_BUFFER, points.size() * sizeof(Point), points.data(),
-                 GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Point),
-                          reinterpret_cast<void*>(offsetof(Point, position)));
-    glEnableVertexAttribArray(0);
-
-    // Нормаль.
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Point),
-                          reinterpret_cast<void*>(offsetof(Point, normal)));
-    glEnableVertexAttribArray(1);
-
-  }
-  glEnable(GL_DEPTH_TEST);
-
-
-  previous_time = glfwGetTime();
-  angleY = 0;
-  angleX = 0;
-  angleY_location = glGetUniformLocation(program, "angleY");
-  angleX_location = glGetUniformLocation(program, "angleX");
-
-
-  while (!glfwWindowShouldClose(window)) {
-    // обработка конопок
-    {
-      glfwPollEvents();
-      double now = glfwGetTime();
-      float delta = static_cast<float>(now - previous_time);
-      previous_time = now;
-
-      if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
-        angleY -= delta;
-        glUniform1f(angleY_location, angleY);
-      }
-      if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
-        angleY += delta;
-        glUniform1f(angleY_location, angleY);
-      }
-      if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
-        angleX -= delta;
-        glUniform1f(angleX_location, angleX);
-      }
-      if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
-        angleX += delta;
-        glUniform1f(angleX_location, angleX);
-      }
-      if (glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS) {
-        mode_draw = 1;
-      }
-      if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) {
-        mode_draw = 2;
-      }
-      if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS) {
-        mode_draw = 3;
-      }
-    }
-
-    //
-
-    int width, height;
-    glfwGetFramebufferSize(window, &width, &height);
-    glViewport(0, 0, width, height);
-
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    glUseProgram(program);
-    glBindVertexArray(parray);
-    glPointSize(20.0f);
-    glDrawArrays(GL_POINTS, 0, points.size());
-    // glDrawArrays(GL_POINTS, 0, 1000);
-    glfwSwapBuffers(window);
-    
-  }
-  glDeleteBuffers(1, &pbuf);
-  glDeleteVertexArrays(1, &parray);
-  glDeleteProgram(program);
-  glfwDestroyWindow(window);
-  glfwTerminate();
+  return result;
 }
