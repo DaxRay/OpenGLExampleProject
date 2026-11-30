@@ -9,6 +9,8 @@
 class ShaderPrograms {
  public:
   explicit ShaderPrograms(GLFWwindow* window) : window_(window) {
+    glGenVertexArrays(1, &parray_);
+    glGenBuffers(1, &pbuf_);
     for (int i = 0; i < 4; ++i) {
       vertex_shaders_[i] = glCreateShader(GL_VERTEX_SHADER);
       fragment_shaders_[i] = glCreateShader(GL_FRAGMENT_SHADER);
@@ -21,6 +23,8 @@ class ShaderPrograms {
   ShaderPrograms& operator=(const ShaderPrograms&) = delete;
   ~ShaderPrograms() {
     glfwMakeContextCurrent(window_);
+    glDeleteVertexArrays(1, &parray_);
+    glDeleteBuffers(1, &pbuf_);
     glUseProgram(0);
     for (int i = 0; i < 4; ++i) {
       glDeleteProgram(programs_[i]);
@@ -31,6 +35,8 @@ class ShaderPrograms {
     glfwTerminate();
   }
   unsigned int operator[](int index) const { return programs_[index]; }
+  unsigned int pbuf() const { return pbuf_; }
+  unsigned int parray() const { return parray_; }
   bool Compile() {
 
     for (int i = 0; i < 4; ++i) {
@@ -80,6 +86,8 @@ class ShaderPrograms {
   }
  private:
   GLFWwindow* window_;
+  unsigned int pbuf_ = 0;
+  unsigned int parray_ = 0;
   unsigned int programs_[4]{};
   unsigned int vertex_shaders_[4]{};
   unsigned int fragment_shaders_[4]{};
