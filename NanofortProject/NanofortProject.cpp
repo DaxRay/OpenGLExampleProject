@@ -1,10 +1,12 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <GLFW/glfw3.h>
@@ -15,6 +17,52 @@ struct Point {
   float position[3];
   float normal[3];
 };
+
+bool ReadPoints(const std::string& path, std::vector<Point>& points) {
+  wchar_t executable_path[MAX_PATH]{};
+  GetModuleFileNameW(nullptr, executable_path, MAX_PATH);
+  std::ifstream file(std::filesystem::path(executable_path).parent_path() / path,
+                     std::ios::binary);
+  if (!file) {
+    std::cout << "Cannot open file\n";
+    return false;
+  }
+
+  auto read_start = std::chrono::steady_clock::now();
+  constexpr size_t kBlockSize = 64 * 1024;
+  char buffer[kBlockSize];
+  std::string data;
+  while (file.read(buffer, kBlockSize) || file.gcount() > 0) {
+    data.append(buffer, static_cast<size_t>(file.gcount()));
+  }
+  if (file.bad()) {
+    std::cout << "Cannot read file\n";
+    return false;
+  }
+  file.close();
+
+  size_t line_count = std::count(data.begin(), data.end(), '\n');
+  if (!data.empty() && data.back() != '\n') {
+    ++line_count;
+  }
+
+
+  points.reserve(line_count);
+  std::istringstream input(data);
+  std::string().swap(data);
+  Point point{};
+  while (input >> point.position[0] >> point.position[1] >>
+         point.position[2] >> point.normal[0] >> point.normal[1] >>
+         point.normal[2]) {
+    input.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    points.push_back(point);
+  }
+  auto read_end = std::chrono::steady_clock::now();
+  double read_seconds =
+      std::chrono::duration<double>(read_end - read_start).count();
+  std::cout << "Read points: " << read_seconds << " s\n";
+  return true;
+}
 
 int main() {
   GLFWwindow* window;
@@ -39,23 +87,20 @@ int main() {
 
   SetConsoleCP(CP_UTF8);
 
-  std::string path = POINT_DATA_FILE;
+  std::string path = "detail.xyzn";
 
-  std::ifstream input(std::filesystem::u8path(path));
-  if (!input) {
-    std::cout << "Cannot open file\n";
+  if (!ReadPoints(path, points)) {
     return 1;
   }
 
   // обработка точек
   {
-    Point point{};
+    if (points.empty()) {
+      return 0;
+    }
+
     bool firstiter = true;
-    while (input >> point.position[0] >> point.position[1] >>
-           point.position[2] >> point.normal[0] >> point.normal[1] >>
-           point.normal[2]) {
-      input.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-      points.push_back(point);
+    for (const Point& point : points) {
       for (short i = 0; i < 3; ++i) {
         if (firstiter) {
           maxposition[i] = point.position[i];
@@ -66,9 +111,6 @@ int main() {
         }
       }
       if (firstiter) firstiter = false;
-    }
-    if (points.empty()) {
-      return 0;
     }
 
     float center[3];

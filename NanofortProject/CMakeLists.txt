@@ -16,5 +16,9 @@ if(NOT EXISTS "${POINT_DATA_DIR}/detail.xyzn")
   endif()
 endif()
 target_compile_definitions(NanofortProject PRIVATE
-  SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
-  POINT_DATA_FILE="${POINT_DATA_DIR}/detail.xyzn")
+  SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+
+add_custom_command(TARGET NanofortProject POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "${POINT_DATA_DIR}/detail.xyzn"
+    "$<TARGET_FILE_DIR:NanofortProject>/detail.xyzn")
