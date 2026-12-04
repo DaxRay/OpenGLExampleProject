@@ -1,5 +1,7 @@
 add_executable(NanofortProject NanofortProject.cpp)
-target_compile_definitions(NanofortProject PRIVATE NOMINMAX)
+if(WIN32)
+  target_compile_definitions(NanofortProject PRIVATE NOMINMAX)
+endif()
 if(MSVC)
   target_compile_options(NanofortProject PRIVATE /W4 /utf-8)
 endif()
@@ -26,3 +28,9 @@ option(USE_DEFAULT_POINT_FILE "Use detail.xyzn without prompting" OFF)
 if(USE_DEFAULT_POINT_FILE)
   target_compile_definitions(NanofortProject PRIVATE USE_DEFAULT_POINT_FILE)
 endif()
+
+add_custom_target(run
+  COMMAND "$<TARGET_FILE:NanofortProject>"
+  WORKING_DIRECTORY "$<TARGET_FILE_DIR:NanofortProject>"
+  DEPENDS NanofortProject
+  USES_TERMINAL)

@@ -3,6 +3,8 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <stdexcept>
+#include <vector>
 #include <glad/gl.h>
 
 class ShaderPrograms {
@@ -33,7 +35,7 @@ class ShaderPrograms {
   unsigned int operator[](int index) const { return programs_[index]; }
   unsigned int pbuf() const { return pbuf_; }
   unsigned int parray() const { return parray_; }
-  bool Compile() {
+  void Compile() {
 
     for (int i = 0; i < 4; ++i) {
       std::string name = i == 3 ? "light" : "point" + std::to_string(i + 1);
@@ -56,14 +58,12 @@ class ShaderPrograms {
       glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
       if (!success) {
         glGetShaderInfoLog(vertex_shader, sizeof(message), nullptr, message);
-        std::cout << message << '\n';
-        return false;
+        throw std::runtime_error(name + ": " + message);
       }
       glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
       if (!success) {
         glGetShaderInfoLog(fragment_shader, sizeof(message), nullptr, message);
-        std::cout << message << '\n';
-        return false;
+        throw std::runtime_error(name + ": " + message);
       }
 
       unsigned int program = programs_[i];
@@ -72,25 +72,22 @@ class ShaderPrograms {
       glGetProgramiv(program, GL_LINK_STATUS, &success);
       if (!success) {
         glGetProgramInfoLog(program, sizeof(message), nullptr, message);
-        std::cout << message << '\n';
-        return false;
+        throw std::runtime_error(name + ": " + message);
       }
 
     }
 
-    return true;
   }
  private:
   unsigned int pbuf_ = 0;
   unsigned int parray_ = 0;
-  unsigned int programs_[4]{};
-  unsigned int vertex_shaders_[4]{};
-  unsigned int fragment_shaders_[4]{};
+  std::vector<unsigned int> programs_ = std::vector<unsigned int>(4, 0);
+  std::vector<unsigned int> vertex_shaders_ = std::vector<unsigned int>(4, 0);
+  std::vector<unsigned int> fragment_shaders_ = std::vector<unsigned int>(4, 0);
   std::string ReadShader(const std::string& path) {
     std::ifstream input(path);
     if (!input) {
-      std::cout << "Cannot open shader: " << path << '\n';
-      return {};
+      throw std::runtime_error("Cannot open shader: " + path);
     }
 
     std::ostringstream source;

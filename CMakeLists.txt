@@ -5,13 +5,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(GLFW_BUILD_X11 ON CACHE BOOL "Build X11 support")
+  set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "Build Wayland support")
+endif()
 add_subdirectory(external/glfw-3.4)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad PUBLIC external/glad/include)
 add_subdirectory(NanofortProject)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT NanofortProject)
 
-target_link_libraries(NanofortProject PRIVATE glfw)
 
 target_link_libraries(NanofortProject PRIVATE glfw glad)
 
