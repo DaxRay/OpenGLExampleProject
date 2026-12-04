@@ -4,11 +4,10 @@
 #include <sstream>
 #include <string>
 #include <glad/gl.h>
-#include <GLFW/glfw3.h>
 
 class ShaderPrograms {
  public:
-  explicit ShaderPrograms(GLFWwindow* window) : window_(window) {
+  ShaderPrograms() {
     glGenVertexArrays(1, &parray_);
     glGenBuffers(1, &pbuf_);
     for (int i = 0; i < 4; ++i) {
@@ -22,7 +21,6 @@ class ShaderPrograms {
   ShaderPrograms(const ShaderPrograms&) = delete;
   ShaderPrograms& operator=(const ShaderPrograms&) = delete;
   ~ShaderPrograms() {
-    glfwMakeContextCurrent(window_);
     glDeleteVertexArrays(1, &parray_);
     glDeleteBuffers(1, &pbuf_);
     glUseProgram(0);
@@ -31,8 +29,6 @@ class ShaderPrograms {
       glDeleteShader(vertex_shaders_[i]);
       glDeleteShader(fragment_shaders_[i]);
     }
-    glfwDestroyWindow(window_);
-    glfwTerminate();
   }
   unsigned int operator[](int index) const { return programs_[index]; }
   unsigned int pbuf() const { return pbuf_; }
@@ -85,7 +81,6 @@ class ShaderPrograms {
     return true;
   }
  private:
-  GLFWwindow* window_;
   unsigned int pbuf_ = 0;
   unsigned int parray_ = 0;
   unsigned int programs_[4]{};

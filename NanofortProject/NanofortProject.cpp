@@ -13,6 +13,7 @@
 #include <GLFW/glfw3.h>
 #include <glad/gl.h>
 #include "ShaderPrograms.h"
+#include "Window.h"
 
 struct Point {
   float position[3];
@@ -66,7 +67,6 @@ bool ReadPoints(const std::string& path, std::vector<Point>& points) {
 }
 
 int main() {
-  GLFWwindow* window;
   float minposition[3];
   float maxposition[3];
   std::vector<Point> points;
@@ -138,33 +138,15 @@ int main() {
   }
   std::cout << " Keys 1 or 2 or 3 in real time and change mode draw. Points: " << points.size() << '\n';
 
-  // создание окан и подготвока
-  {
-    if (!glfwInit()) {
-      std::cout << "Cannot initialize GLFW\n";
-      return 1;
-    }
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-    window =
-        glfwCreateWindow(1000, 800, "Point cloud", nullptr, nullptr);
-
-    if (!window) {
-      std::cout << "Cannot create window\n";
-      glfwTerminate();
-      return 1;
-    }
-    glfwMakeContextCurrent(window);
-
-    gladLoadGL(glfwGetProcAddress);
+  Window app_window(1000, 800, "Point cloud");
+  GLFWwindow* window = app_window.get();
+  if (!window) {
+    return 1;
   }
 
   int result = 0;
   {
-    ShaderPrograms programs(window);
+    ShaderPrograms programs;
     if (programs.Compile()) {
     } else {
       return 1;
