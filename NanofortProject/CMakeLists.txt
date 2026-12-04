@@ -22,3 +22,7 @@ add_custom_command(TARGET NanofortProject POST_BUILD
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
     "${POINT_DATA_DIR}/detail.xyzn"
     "$<TARGET_FILE_DIR:NanofortProject>/detail.xyzn")
+option(USE_DEFAULT_POINT_FILE "Use detail.xyzn without prompting" OFF)
+if(USE_DEFAULT_POINT_FILE)
+  target_compile_definitions(NanofortProject PRIVATE USE_DEFAULT_POINT_FILE)
+endif()

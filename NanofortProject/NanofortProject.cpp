@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -72,22 +73,27 @@ int main() {
   float previous_time;
   float angleY;
   float angleX;
-  int angleY_location[3];
-  int angleX_location[3];
+  int model_location[3];
+  int view_location[4];
+  int projection_location[4];
 
   float camera_position[3] = {0.0f, 0.0f, -3.0f};
   float view_size = 2.0f;
   float near_plane = 0.1f;
   float far_plane = 10.0f;
-  int aspect_location[4];
-  int view_size_location[4];
   int radius_location[4];
   int mode_draw = 1;
   float point_size = 5.0f;
 
   SetConsoleCP(CP_UTF8);
 
+#ifdef USE_DEFAULT_POINT_FILE
   std::string path = "detail.xyzn";
+#else
+  std::string path;
+  std::cout << "Enter file path: ";
+  std::getline(std::cin, path);
+#endif
 
   if (!ReadPoints(path, points)) {
     return 1;
@@ -164,8 +170,7 @@ int main() {
       return 1;
     }
     for (int i = 0; i < 3; ++i) {
-      angleY_location[i] = glGetUniformLocation(programs[i], "angleY");
-      angleX_location[i] = glGetUniformLocation(programs[i], "angleX");
+      model_location[i] = glGetUniformLocation(programs[i], "model");
     }
 
 
@@ -181,15 +186,10 @@ int main() {
       glUseProgram(programs[i]);
       int light_location = glGetUniformLocation(programs[i], "light_positions[0]");
       glUniform3fv(light_location, 2, &light_positions[0][0]);
-      glUniform3fv(glGetUniformLocation(programs[i], "camera_position"),
-                   1, camera_position);
-      view_size_location[i] = glGetUniformLocation(programs[i], "view_size");
-      glUniform1f(view_size_location[i], view_size);
-      glUniform1f(glGetUniformLocation(programs[i], "near_plane"), near_plane);
-      glUniform1f(glGetUniformLocation(programs[i], "far_plane"), far_plane);
+      view_location[i] = glGetUniformLocation(programs[i], "view");
+      projection_location[i] = glGetUniformLocation(programs[i], "projection");
       glUniform1f(glGetUniformLocation(programs[i], "depth_scale"),
                   1.0f / (far_plane - near_plane));
-      aspect_location[i] = glGetUniformLocation(programs[i], "aspect");
       radius_location[i] = glGetUniformLocation(programs[i], "point_radius");
     }
 
@@ -279,11 +279,33 @@ int main() {
       glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+      float cx = std::cos(angleX);
+      float sx = std::sin(angleX);
+      float cy = std::cos(angleY);
+      float sy = std::sin(angleY);
+      float model[16] = {
+          cy, 0, -sy, 0,
+          sy * sx, cx, cy * sx, 0,
+          sy * cx, -sx, cy * cx, 0,
+          0, 0, 0, 1};
+      float view[16] = {
+          1, 0, 0, 0,
+          0, 1, 0, 0,
+          0, 0, 1, 0,
+          -camera_position[0], -camera_position[1], -camera_position[2], 1};
+      float aspect = static_cast<float>(width) / height;
+      float depth = far_plane - near_plane;
+      float projection[16] = {
+          1.0f / (view_size * aspect), 0, 0, 0,
+          0, 1.0f / view_size, 0, 0,
+          0, 0, 2.0f / depth, 0,
+          0, 0, -(far_plane + near_plane) / depth, 1};
+
       glUseProgram(programs[mode_draw - 1]);
-      glUniform1f(view_size_location[mode_draw - 1], view_size);
-      glUniform1f(angleY_location[mode_draw - 1], angleY);
-      glUniform1f(angleX_location[mode_draw - 1], angleX);
-      glUniform1f(aspect_location[mode_draw - 1], static_cast<float>(width) / height);
+      glUniformMatrix4fv(model_location[mode_draw - 1], 1, GL_FALSE, model);
+      glUniformMatrix4fv(view_location[mode_draw - 1], 1, GL_FALSE, view);
+      glUniformMatrix4fv(projection_location[mode_draw - 1], 1, GL_FALSE,
+                         projection);
       if (mode_draw == 2 || mode_draw == 3) {
         glUniform1f(radius_location[mode_draw - 1], point_size * view_size / height);
       }
@@ -291,8 +313,8 @@ int main() {
       glPointSize(point_size);
       glDrawArrays(GL_POINTS, 0, point_count);
       glUseProgram(programs[3]);
-      glUniform1f(view_size_location[3], view_size);
-      glUniform1f(aspect_location[3], static_cast<float>(width) / height);
+      glUniformMatrix4fv(view_location[3], 1, GL_FALSE, view);
+      glUniformMatrix4fv(projection_location[3], 1, GL_FALSE, projection);
       glPointSize(12.0f);
       glDisable(GL_DEPTH_TEST);
       glDrawArrays(GL_POINTS, point_count, 2);
