@@ -1,4 +1,11 @@
-add_executable(NanofortProject NanofortProject.cpp)
+add_executable(NanofortProject
+  NanofortProject.cpp
+  Camera.cpp
+  Renderer.cpp
+  ShaderProgram.cpp
+  Window.cpp
+  PointReader.cpp
+  Point.cpp)
 if(WIN32)
   target_compile_definitions(NanofortProject PRIVATE NOMINMAX)
 endif()
