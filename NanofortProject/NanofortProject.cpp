@@ -1,7 +1,3 @@
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
 #include <iostream>
 #include <string>
 #include <stdexcept>
@@ -15,9 +11,6 @@
 
 int main() try {
   std::vector<Point> points;
-#ifdef _WIN32
-  SetConsoleCP(CP_UTF8);
-#endif
 
 #ifdef USE_DEFAULT_POINT_FILE
   std::string path = "detail.xyzn";

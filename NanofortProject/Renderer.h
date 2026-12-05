@@ -60,6 +60,6 @@ class Renderer {
   double previous_time = 0;
 
   int mode_draw = 1;
-  float point_size = 5.0f;
+  float point_size = 10.0f;
 
 };
